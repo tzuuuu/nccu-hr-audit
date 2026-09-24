@@ -5,6 +5,7 @@ from types import MappingProxyType
 import unittest
 
 import pandas as pd
+from openpyxl import load_workbook
 
 from app.data.context import DataContext
 from app.data.canonical_mapping import (
@@ -25,6 +26,7 @@ from app.engine.dependency_checker import (
     ensure_rule_dependencies,
 )
 from app.engine.models import RuleContext
+from app.engine.result_aggregator import AggregatedResult
 from app.engine.rule_engine import run_enabled_rules
 from app.engine.rule_loader import RuleConfig, load_rule_callable, load_rule_registry
 from app.export.excel_exporter import export_results
@@ -175,6 +177,70 @@ class DataContractTests(unittest.TestCase):
         self.assertEqual(report.missing_sources, ("DS99",))
         self.assertEqual(report.missing_fields, {})
 
+    def test_rule_dependency_check_resolves_duplicate_field_instance(self) -> None:
+        loaded = load_source("DS02", SOURCE_FILES["DS02"], self.registry["DS02"])
+        context = DataContext.from_loaded_sources({"DS02": loaded})
+        config = RuleConfig(
+            rule_id="TEST",
+            name="測試規則",
+            module="rules.R001",
+            function="run",
+            required_fields={"DS02": ("計費年月-2",)},
+            derivation={},
+            enabled=True,
+            version="1.0",
+        )
+
+        report = check_rule_dependency(context, config)
+
+        self.assertTrue(report.valid)
+        self.assertEqual(report.missing_fields, {})
+        self.assertEqual(report.ambiguous_fields, {})
+        self.assertEqual(loaded.resolve_field_reference("計費年月-2"), "計費年月__2")
+
+    def test_rule_dependency_check_rejects_unqualified_duplicate_field(self) -> None:
+        loaded = load_source("DS02", SOURCE_FILES["DS02"], self.registry["DS02"])
+        context = DataContext.from_loaded_sources({"DS02": loaded})
+        config = RuleConfig(
+            rule_id="TEST",
+            name="測試規則",
+            module="rules.R001",
+            function="run",
+            required_fields={"DS02": ("計費年月",)},
+            derivation={},
+            enabled=True,
+            version="1.0",
+        )
+
+        report = check_rule_dependency(context, config)
+
+        self.assertFalse(report.valid)
+        self.assertEqual(report.missing_fields, {})
+        self.assertEqual(report.ambiguous_fields, {"DS02": ("計費年月",)})
+        with self.assertRaises(RuleDependencyError) as raised:
+            ensure_rule_dependencies(context, {"TEST": config})
+        self.assertIn("ambiguous_fields={'DS02': ('計費年月',)}", str(raised.exception))
+
+    def test_rule_dependency_check_reports_unknown_duplicate_instance(self) -> None:
+        loaded = load_source("DS02", SOURCE_FILES["DS02"], self.registry["DS02"])
+        context = DataContext.from_loaded_sources({"DS02": loaded})
+        config = RuleConfig(
+            rule_id="TEST",
+            name="測試規則",
+            module="rules.R001",
+            function="run",
+            required_fields={"DS02": ("計費年月-3",)},
+            derivation={},
+            enabled=True,
+            version="1.0",
+        )
+
+        report = check_rule_dependency(context, config)
+
+        self.assertFalse(report.valid)
+        self.assertEqual(report.missing_fields, {"DS02": ("計費年月-3",)})
+        self.assertEqual(report.ambiguous_fields, {})
+
     def test_rule_registry_loads_r001_dynamically(self) -> None:
         rule_registry = load_rule_registry(RULE_REGISTRY)
         config = rule_registry["R001"]
@@ -206,6 +272,25 @@ class DataContractTests(unittest.TestCase):
             "退自比對結果",
         ):
             self.assertIn(field, loaded["DS01"].columns)
+        ds02_month_mappings = [
+            mapping
+            for mapping in loaded["DS02"].header_mappings
+            if mapping.original_name == "計費年月"
+        ]
+        self.assertEqual(
+            [
+                (
+                    mapping.source_column_number,
+                    mapping.field_reference,
+                    mapping.internal_name,
+                )
+                for mapping in ds02_month_mappings
+            ],
+            [
+                (1, "計費年月-1", "計費年月"),
+                (15, "計費年月-2", "計費年月__2"),
+            ],
+        )
 
     def test_ds03_flattens_two_level_headers(self) -> None:
         loaded = load_source("DS03", SOURCE_FILES["DS03"], self.registry["DS03"])
@@ -218,7 +303,7 @@ class DataContractTests(unittest.TestCase):
         self.assertEqual(loaded.frame["代號"].iloc[0], "001")
         self.assertEqual(loaded.frame["__source_row_number"].iloc[0], 3)
 
-    def test_loader_preserves_duplicate_headers_without_renaming(self) -> None:
+    def test_loader_assigns_unique_internal_names_and_keeps_header_mapping(self) -> None:
         headers = [
             "身分證號",
             "姓名",
@@ -239,11 +324,30 @@ class DataContractTests(unittest.TestCase):
             loaded = load_source("DS01", path, self.registry["DS01"])
 
         self.assertEqual(loaded.raw_headers.count("退雇比對結果"), 2)
-        self.assertEqual(loaded.columns.count("退雇比對結果"), 2)
+        self.assertEqual(loaded.columns.count("退雇比對結果"), 1)
+        self.assertIn("退雇比對結果__2", loaded.columns)
+        mappings = [
+            mapping
+            for mapping in loaded.header_mappings
+            if mapping.original_name == "退雇比對結果"
+        ]
+        self.assertEqual(
+            [(mapping.field_reference, mapping.internal_name) for mapping in mappings],
+            [
+                ("退雇比對結果-1", "退雇比對結果"),
+                ("退雇比對結果-2", "退雇比對結果__2"),
+            ],
+        )
         report = validate_loaded_source(loaded)
         self.assertTrue(report.valid)
         self.assertEqual(report.blocking_duplicate_fields, ())
-        self.assertEqual(report.warnings, ("欄位標題重複：退雇比對結果",))
+        self.assertEqual(
+            report.warnings,
+            (
+                "欄位標題重複：退雇比對結果",
+                "欄位名稱轉換：DS01 第 6 欄「退雇比對結果」→「退雇比對結果__2」",
+            ),
+        )
 
     def test_preloaded_unused_duplicate_headers_are_validation_warnings(self) -> None:
         spec = self.registry["DS06"]
@@ -267,6 +371,43 @@ class DataContractTests(unittest.TestCase):
         self.assertEqual(report.duplicate_fields, ("備註",))
         self.assertEqual(report.blocking_duplicate_fields, ())
         self.assertEqual(report.warnings, ("欄位標題重複：備註",))
+
+    def test_export_restores_duplicate_source_headers(self) -> None:
+        headers = [
+            "身分證號",
+            "姓名",
+            "健自比對結果",
+            "健雇比對結果",
+            "退雇比對結果",
+            "退雇比對結果",
+            "退自比對結果",
+            "勞自比對結果",
+        ]
+        with TemporaryDirectory() as directory:
+            source_path = Path(directory) / "duplicate.xlsx"
+            output_path = Path(directory) / "result.xlsx"
+            pd.DataFrame(
+                [["A123456789", "測試員工", "", "", "OK", "OK", "OK", "OK"]],
+                columns=headers,
+            ).to_excel(source_path, index=False)
+            loaded = load_source("DS01", source_path, self.registry["DS01"])
+            context = DataContext.from_loaded_sources({"DS01": loaded})
+
+            export_results(
+                output_path,
+                context,
+                AggregatedResult((), (), ()),
+            )
+
+            workbook = load_workbook(output_path, read_only=True, data_only=False)
+            worksheet = workbook["保費比對"]
+            exported_headers = [
+                cell.value
+                for cell in next(worksheet.iter_rows(min_row=1, max_row=1))
+            ]
+            workbook.close()
+
+        self.assertEqual(exported_headers, [*headers, "異常案例"])
 
     def test_excel_temporary_file_is_rejected(self) -> None:
         temporary_path = RAW_DATA / "~$眷一眷二健保減免身分對照.xlsx"

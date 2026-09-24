@@ -21,6 +21,17 @@ class SourceLoadError(ValueError):
 
 
 @dataclass(frozen=True)
+class HeaderMapping:
+    """單一來源欄位的原始名稱、實例識別與內部名稱對照。"""
+
+    source_id: str
+    source_column_number: int
+    original_name: str
+    field_reference: str
+    internal_name: str
+
+
+@dataclass(frozen=True)
 class LoadedSource:
     """已載入的單一 Raw Data 與其追溯資訊。"""
 
@@ -30,11 +41,71 @@ class LoadedSource:
     raw_headers: tuple[str, ...]
     columns: tuple[str, ...]
     frame: pd.DataFrame
+    header_mappings: tuple[HeaderMapping, ...] = ()
 
     @property
     def duplicate_headers(self) -> tuple[str, ...]:
         counts = Counter(header for header in self.raw_headers if header)
         return tuple(sorted(header for header, count in counts.items() if count > 1))
+
+    @property
+    def original_headers(self) -> tuple[str, ...]:
+        """取得輸出時應還原的原始欄位名稱順序。"""
+
+        if self.header_mappings:
+            return tuple(mapping.original_name for mapping in self.header_mappings)
+        return self.raw_headers
+
+    def resolve_field_reference(self, field_reference: str) -> str | None:
+        """將 Rule Registry 的欄位參照解析為 DataFrame 內部欄名。
+
+        唯一欄位可直接使用原欄名；重複欄位則必須使用
+        ``欄位名稱-1``、``欄位名稱-2`` 等欄位實例參照，避免 Rule
+        在未指定欄位發生順序時自行猜測。
+        """
+
+        reference = str(field_reference).strip()
+        if not reference:
+            return None
+
+        if self.header_mappings:
+            exact_match = next(
+                (
+                    mapping.internal_name
+                    for mapping in self.header_mappings
+                    if mapping.field_reference == reference
+                ),
+                None,
+            )
+            if exact_match is not None:
+                return exact_match
+
+            original_matches = [
+                mapping.internal_name
+                for mapping in self.header_mappings
+                if mapping.original_name == reference
+            ]
+            return original_matches[0] if len(original_matches) == 1 else None
+
+        if reference not in self.columns or self.raw_headers.count(reference) != 1:
+            return None
+        return reference
+
+    def is_ambiguous_field_reference(self, field_reference: str) -> bool:
+        """判斷欄位參照是否未指定重複欄位的實例。"""
+
+        reference = str(field_reference).strip()
+        if not reference:
+            return False
+
+        if self.header_mappings:
+            if any(mapping.field_reference == reference for mapping in self.header_mappings):
+                return False
+            return sum(
+                mapping.original_name == reference for mapping in self.header_mappings
+            ) > 1
+
+        return self.raw_headers.count(reference) > 1
 
 
 def _is_blank(value: Any) -> bool:
@@ -86,6 +157,34 @@ def _build_headers(raw: pd.DataFrame, spec: SourceSpec) -> tuple[list[str], list
     return labels, positions
 
 
+def _build_header_mappings(
+    source_id: str,
+    headers: list[str],
+    positions: list[int],
+) -> tuple[HeaderMapping, ...]:
+    """依欄位原始順序建立欄位實例與內部唯一名稱。"""
+
+    totals = Counter(headers)
+    occurrences: Counter[str] = Counter()
+    mappings: list[HeaderMapping] = []
+    for header, position in zip(headers, positions):
+        occurrences[header] += 1
+        occurrence = occurrences[header]
+        is_duplicate = totals[header] > 1
+        field_reference = f"{header}-{occurrence}" if is_duplicate else header
+        internal_name = header if occurrence == 1 else f"{header}__{occurrence}"
+        mappings.append(
+            HeaderMapping(
+                source_id=source_id,
+                source_column_number=position + 1,
+                original_name=header,
+                field_reference=field_reference,
+                internal_name=internal_name,
+            )
+        )
+    return tuple(mappings)
+
+
 def _nonblank_row_mask(frame: pd.DataFrame) -> pd.Series:
     return frame.apply(lambda column: column.map(lambda value: not _is_blank(value))).any(axis=1)
 
@@ -129,12 +228,18 @@ def load_source(source_id: str, path: str | Path, spec: SourceSpec) -> LoadedSou
     source_rows = [int(index) + 1 for index in selected.index[row_mask]]
     selected = selected.loc[row_mask].reset_index(drop=True)
 
-    selected.columns = headers
+    header_mappings = _build_header_mappings(source_id, headers, positions)
+    internal_headers = [mapping.internal_name for mapping in header_mappings]
+    selected.columns = internal_headers
     selected.insert(0, "__source_row_number", source_rows)
 
     # 代號是身份查找鍵，載入時即保留為文字，不讓 Excel 的數值型別破壞前導零。
     for text_field in spec.text_fields:
-        matching = [column for column in headers if column == text_field]
+        matching = [
+            mapping.internal_name
+            for mapping in header_mappings
+            if mapping.original_name == text_field
+        ]
         for column in matching:
             selected[column] = selected[column].map(
                 lambda value: "" if _is_blank(value) else str(value).strip()
@@ -145,6 +250,7 @@ def load_source(source_id: str, path: str | Path, spec: SourceSpec) -> LoadedSou
         path=source_path,
         sheet_name=sheet_name,
         raw_headers=tuple(headers),
-        columns=tuple(headers),
+        columns=tuple(internal_headers),
         frame=selected,
+        header_mappings=header_mappings,
     )

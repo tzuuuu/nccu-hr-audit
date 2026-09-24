@@ -28,15 +28,29 @@ def export_results(
     if target.resolve() == context.loaded("DS01").path.resolve():
         raise ExportError("不得覆寫 DS01 原始 Raw Data。")
 
+    ds01 = context.loaded("DS01")
     premium = context.get("DS01").drop(columns=["__source_row_number"], errors="ignore").copy()
+    if len(premium.columns) != len(ds01.original_headers):
+        raise ExportError("DS01 欄位對照數量與輸出資料不一致。")
+
+    identity_internal_name = next(
+        (
+            mapping.internal_name
+            for mapping in ds01.header_mappings
+            if mapping.field_reference == "身分證號"
+        ),
+        "身分證號",
+    )
+    employee_ids = premium[identity_internal_name].copy()
     cases_by_employee: dict[str, list[str]] = defaultdict(list)
     for summary in aggregated.employee_summaries:
         for case_name in summary.case_names:
             if case_name not in cases_by_employee[summary.employee_id]:
                 cases_by_employee[summary.employee_id].append(case_name)
-    premium["異常案例"] = premium["身分證號"].map(
+    premium["異常案例"] = employee_ids.map(
         lambda value: "、".join(cases_by_employee.get(str(value).strip(), ()))
     )
+    premium.columns = [*ds01.original_headers, "異常案例"]
 
     error_rows = [
         {

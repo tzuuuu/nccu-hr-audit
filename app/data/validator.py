@@ -137,10 +137,16 @@ def validate_loaded_source(loaded: LoadedSource) -> SchemaValidationReport:
     blocking_duplicates: tuple[str, ...] = ()
     invalid_identifier_rows = _invalid_identifier_rows(loaded)
     data_quality_errors = _ds01_data_quality_errors(loaded)
-    warnings = tuple(
-        f"欄位標題重複：{field}"
-        for field in duplicates
+    warnings_list = [f"欄位標題重複：{field}" for field in duplicates]
+    duplicate_set = set(duplicates)
+    warnings_list.extend(
+        f"欄位名稱轉換：{mapping.source_id} 第 {mapping.source_column_number} 欄"
+        f"「{mapping.original_name}」→「{mapping.internal_name}」"
+        for mapping in loaded.header_mappings
+        if mapping.original_name in duplicate_set
+        and mapping.internal_name != mapping.original_name
     )
+    warnings = tuple(warnings_list)
     return SchemaValidationReport(
         source_id=loaded.spec.source_id,
         valid=(
