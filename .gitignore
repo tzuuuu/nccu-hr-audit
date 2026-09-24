@@ -25,5 +25,10 @@ Raw Data/
 異常案件檢核結果.xlsx
 *.log
 
+# PyInstaller build artifacts
+build/
+dist/
+*.spec
+
 # Large local media
 GUI-v1.mp4
