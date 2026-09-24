@@ -1,0 +1,39 @@
+{
+  "identities": [
+    {
+      "canonical": "身心極重或重",
+      "ds05_aliases": ["004身心極重或重"],
+      "ds02_aliases": ["極重或重"]
+    },
+    {
+      "canonical": "身心中度",
+      "ds05_aliases": ["005身心中度"],
+      "ds02_aliases": ["身心中度"]
+    },
+    {
+      "canonical": "身心輕度",
+      "ds05_aliases": ["006身心輕度"],
+      "ds02_aliases": ["身心輕度"]
+    },
+    {
+      "canonical": "北市原５５",
+      "ds05_aliases": ["007北市原５５"],
+      "ds02_aliases": ["北市原５５"]
+    },
+    {
+      "canonical": "北市６５歲",
+      "ds05_aliases": ["011北市６５歲"],
+      "ds02_aliases": ["北市長者"]
+    },
+    {
+      "canonical": "基市６５歲",
+      "ds05_aliases": ["013基市６５歲"],
+      "ds02_aliases": ["基市６５歲"]
+    },
+    {
+      "canonical": "桃市６５歲",
+      "ds05_aliases": ["017桃市６５歲"],
+      "ds02_aliases": ["桃市６５歲"]
+    }
+  ]
+}

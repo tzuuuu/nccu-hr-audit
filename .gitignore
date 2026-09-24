@@ -1,0 +1,29 @@
+# macOS
+.DS_Store
+
+# Python virtual environments
+.venv/
+venv/
+env/
+
+# Python cache and test artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Environment files and local secrets
+.env
+.env.*
+!.env.example
+
+# Local input data
+Raw Data/
+
+# Generated output and logs
+異常案件檢核結果.xlsx
+*.log
+
+# Large local media
+GUI-v1.mp4

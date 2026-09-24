@@ -1,0 +1,59 @@
+{
+  "DS01": {
+    "name": "保費比對",
+    "header_rows": [1],
+    "data_start_row": 2,
+    "required_fields": ["身分證號", "姓名", "健自比對結果", "健雇比對結果"],
+    "identifier_fields": ["身分證號"]
+  },
+  "DS02": {
+    "name": "健保帳單",
+    "header_rows": [1],
+    "data_start_row": 2,
+    "required_fields": ["身分證號", "投保金額/平均保險費", "計費註記", "身分別"],
+    "identifier_fields": ["身分證號"]
+  },
+  "DS03": {
+    "name": "勞保帳單",
+    "header_rows": [4, 5],
+    "data_start_row": 6,
+    "required_fields": ["姓名", "身分證號"],
+    "identifier_fields": ["身分證號"]
+  },
+  "DS04": {
+    "name": "員工保險樣態",
+    "header_rows": [1],
+    "data_start_row": 2,
+    "required_fields": ["身分證號", "姓名", "月支薪"],
+    "identifier_fields": ["身分證號"]
+  },
+  "DS05": {
+    "name": "眷屬健保樣態",
+    "header_rows": [1],
+    "data_start_row": 2,
+    "required_fields": [
+      "員工身分證號",
+      "員工姓名",
+      "眷屬身分證號",
+      "健保",
+      "資料來源",
+      "地區補助",
+      "障礙等級",
+      "健保計費身份"
+    ],
+    "identifier_fields": ["員工身分證號", "眷屬身分證號"]
+  },
+  "DS06": {
+    "name": "勞健保費率",
+    "header_rows": [1],
+    "data_start_row": 2,
+    "required_fields": ["下限", "上限", "保額", "健保自付"]
+  },
+  "DS07": {
+    "name": "健保計費身分對照表",
+    "header_rows": [2],
+    "data_start_row": 3,
+    "required_fields": ["代號", "名稱", "補助比率", "補助上限", "原類別", "正常使用"],
+    "text_fields": ["代號"]
+  }
+}
