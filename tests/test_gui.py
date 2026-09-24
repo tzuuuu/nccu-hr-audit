@@ -1,11 +1,13 @@
 from pathlib import Path
 import os
+import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from PySide6.QtWidgets import QApplication
 
-from app.gui.main_window import MainWindow
+from app.gui.main_window import MainWindow, _default_project_root
 from app.gui.workflow import (
     SOURCE_ORDER,
     ProgressUpdate,
@@ -45,6 +47,12 @@ class GuiWorkflowTests(unittest.TestCase):
         self.assertFalse(window.start_button.isEnabled())
         self.assertIn("已上傳 0 / 7", window.upload_summary.text())
         self.assertIn("缺少資料 7 份", window.upload_summary.text())
+
+    def test_frozen_application_uses_pyinstaller_extracted_resource_root(self) -> None:
+        with TemporaryDirectory() as directory:
+            with patch.object(sys, "frozen", True, create=True):
+                with patch.object(sys, "_MEIPASS", directory, create=True):
+                    self.assertEqual(_default_project_root(), Path(directory))
 
     def test_clear_data_button_resets_uploads_results_and_progress(self) -> None:
         window = MainWindow(ROOT)

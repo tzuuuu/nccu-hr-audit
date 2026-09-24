@@ -52,31 +52,22 @@ if (Test-Path $DistDirectory) {
     Remove-Item -Recurse -Force $DistDirectory
 }
 
-Write-Host "建立 Windows onedir 應用程式..."
+Write-Host "建立 Windows onefile 應用程式..."
 $pyInstallerArguments = @(
     "-m", "PyInstaller",
     "--noconfirm",
     "--clean",
-    "--onedir",
+    "--onefile",
     "--windowed",
     "--name", $ApplicationName,
     "--collect-submodules", "rules",
+    "--add-data", "data;data",
+    "--add-data", "rules\registry.yaml;rules",
     "app\main.py"
 )
 Invoke-Checked -FilePath $VenvPython -ArgumentList $pyInstallerArguments
 
-$BundleRoot = Join-Path $DistDirectory $ApplicationName
-$BundleDataDirectory = Join-Path $BundleRoot "data"
-$BundleRulesDirectory = Join-Path $BundleRoot "rules"
-
-Write-Host "放置可維護的外部設定檔..."
-New-Item -ItemType Directory -Force -Path $BundleDataDirectory | Out-Null
-New-Item -ItemType Directory -Force -Path $BundleRulesDirectory | Out-Null
-Copy-Item (Join-Path $ProjectRoot "data\source_registry.yaml") $BundleDataDirectory
-Copy-Item (Join-Path $ProjectRoot "data\health_insurance_identity_map.yaml") $BundleDataDirectory
-Copy-Item (Join-Path $ProjectRoot "rules\registry.yaml") $BundleRulesDirectory
-
 Write-Host ""
-Write-Host "Windows onedir 建置完成："
-Write-Host $BundleRoot
-Write-Host "請將整個資料夾複製到 Windows 測試機，不要只複製 .exe。"
+Write-Host "Windows onefile 建置完成："
+Write-Host (Join-Path $DistDirectory "$ApplicationName.exe")
+Write-Host "請將這個 .exe 複製到 Windows 測試機。"

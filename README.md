@@ -7,7 +7,7 @@
 - 正式交付平台：Windows 10／11 64-bit
 - 建議 Python：3.12 64-bit
 - 開發平台：macOS 可執行原始碼與測試，但不可直接產生 Windows 執行檔
-- 正式交付格式：PyInstaller `onedir`
+- 正式交付格式：PyInstaller `onefile` 單一 `.exe`
 
 ## 開發環境測試
 
@@ -30,23 +30,23 @@ powershell -ExecutionPolicy Bypass -File .\build_windows.ps1
 1. 建立或使用專案 `.venv`。
 2. 安裝 `requirements-build.txt` 的固定版本依賴。
 3. 執行完整自動化測試。
-4. 建立 PyInstaller `onedir`、`windowed` 版本。
+4. 建立 PyInstaller `onefile`、`windowed` 版本。
 5. 收集動態載入的 `rules` 模組。
-6. 將可維護的 YAML 設定檔放到執行檔旁的 `data/` 與 `rules/`。
+6. 將 YAML 設定檔嵌入單一執行檔。
 
 建置結果位於：
 
 ```text
-dist/政大人事資料檢核工具/
+dist/政大人事資料檢核工具.exe
 ```
 
-請複製整個資料夾，不要只複製 `.exe`。
+正式交付時只需複製這個 `.exe`。
 
 完整 Windows 交付與驗收流程請參閱 [docs/windows-delivery.md](docs/windows-delivery.md)。
 
-## 外部設定檔
+## 內嵌設定檔
 
-正式執行需要下列檔案存在於執行檔相對路徑：
+以下設定檔會在建置時嵌入執行檔：
 
 ```text
 data/source_registry.yaml
@@ -54,7 +54,7 @@ data/health_insurance_identity_map.yaml
 rules/registry.yaml
 ```
 
-這些檔案可在不修改 Python 核心程式的情況下維護。`spec.md`、`CONTEXT.md`、測試程式與原始 Raw Data 不屬於正式執行必要檔案。
+這些檔案仍以 Repository 內的檔案作為單一設定來源；內容變更後必須重新建置 `.exe`。`spec.md`、`CONTEXT.md`、測試程式與原始 Raw Data 不會被放入正式執行檔。
 
 ## Raw Data 與敏感資料
 

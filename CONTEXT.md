@@ -94,6 +94,8 @@ _Avoid_: 以姓名判斷重複、以來源資料列編號判斷結果唯一性
 
 **開發進度訊息**：terminal 詳細進度只在開發模式輸出；正式打包版不要求使用者查看 terminal，僅提供 GUI 百分比與友善錯誤訊息。
 
+**Windows 正式交付格式**：第一版使用 PyInstaller `onefile`，正式交付為單一 `.exe`。`data/source_registry.yaml`、`data/health_insurance_identity_map.yaml` 與 `rules/registry.yaml` 建置時嵌入執行檔；使用者不需另外攜帶設定檔。設定檔內容變更後必須重新建置並重新驗收 Windows 執行檔。
+
 **開發日誌資料保護**：terminal 開發日誌只輸出階段、Rule ID、處理筆數與百分比，不輸出姓名、身分證號或原始身份值。
 
 **Rule 驗收測試**：R001、R002、R003 都要有固定測試資料與預期結果；Rule、DS07 或 canonical 健保計費身份對照表變更後，必須重新執行驗收測試。

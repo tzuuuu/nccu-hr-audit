@@ -11,7 +11,7 @@ from app.data.normalizer import SystemErrorRecord
 
 @dataclass(frozen=True)
 class RuleContext:
-    """Rule 唯一的執行入口，集中提供資料與外部設定。"""
+    """Rule 唯一的執行入口，集中提供資料與設定。"""
 
     data: DataContext
     canonical_identity_map: CanonicalIdentityMap

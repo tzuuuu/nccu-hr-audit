@@ -442,5 +442,10 @@ class MainWindow(QMainWindow):
 
 def _default_project_root() -> Path:
     if getattr(sys, "frozen", False):
+        # PyInstaller onefile 會先將內嵌資源解壓至暫存目錄；設定檔必須
+        # 從該目錄讀取，而不是從使用者啟動 .exe 的目前工作目錄讀取。
+        extracted_root = getattr(sys, "_MEIPASS", None)
+        if extracted_root:
+            return Path(extracted_root)
         return Path(sys.executable).resolve().parent
     return Path(__file__).resolve().parents[2]

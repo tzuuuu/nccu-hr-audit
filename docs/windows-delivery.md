@@ -37,24 +37,18 @@ powershell -ExecutionPolicy Bypass -File .\build_windows.ps1
 powershell -ExecutionPolicy Bypass -File .\build_windows.ps1 -SkipInstall -SkipTests
 ```
 
-腳本會清除專案根目錄下的 `build/` 與 `dist/` 建置產物，再產生：
+腳本會清除專案根目錄下的 `build/` 與 `dist/` 建置產物，再產生單一執行檔：
 
 ```text
 dist/
-└── 政大人事資料檢核工具/
-    ├── 政大人事資料檢核工具.exe
-    ├── data/
-    │   ├── source_registry.yaml
-    │   └── health_insurance_identity_map.yaml
-    └── rules/
-        └── registry.yaml
+└── 政大人事資料檢核工具.exe
 ```
 
-PyInstaller 會將 Python 程式與 R001～R003 模組打包到 onedir 內容中；三個 YAML 設定檔則刻意放在執行檔旁，符合外部設定可維護要求。
+PyInstaller 會將 Python 程式、R001～R003 模組與三個 YAML 設定檔嵌入 onefile。啟動時設定檔會解壓至 PyInstaller 的暫存資源目錄，使用者不需要另外攜帶 `data/` 或 `rules/`。
 
 ## 4. 乾淨 Windows 驗收
 
-將整個 `dist/政大人事資料檢核工具/` 複製到未安裝 Python、PySide6、Pandas 或 openpyxl 的 Windows 10／11 64-bit 測試環境，確認：
+將單一 `dist/政大人事資料檢核工具.exe` 複製到未安裝 Python、PySide6、Pandas 或 openpyxl 的 Windows 10／11 64-bit 測試環境，並可放在不同工作目錄，確認：
 
 - 可以啟動 GUI。
 - 不會要求安裝 Python 或其他 Python 套件。
@@ -67,11 +61,11 @@ PyInstaller 會將 Python 程式與 R001～R003 模組打包到 onedir 內容中
 - Excel 包含「保費比對」與「系統錯誤」兩個工作表。
 - 原始 Raw Data 未被覆寫。
 - 正式執行不顯示 Python traceback、DataFrame exception 或開發者 terminal。
-- 移除或改名任一外部 YAML 後，系統會顯示可理解的設定錯誤，而不是未處理的 traceback。
+- 設定檔已嵌入執行檔，不需要另外放置或維護外部 YAML。
 
 ## 5. 交付內容
 
-正式交付給使用者的是整個 `dist/政大人事資料檢核工具/` 資料夾，可再壓縮成 ZIP。`spec.md`、`CONTEXT.md`、`docs/`、`tests/` 與 Raw Data 不需要放入使用者執行版；它們保留在 private Repository 作為開發與維護文件。
+正式交付給使用者的是單一 `dist/政大人事資料檢核工具.exe`。`spec.md`、`CONTEXT.md`、`docs/`、`tests/` 與 Raw Data 不需要放入使用者執行版；它們保留在 private Repository 作為開發與維護文件。
 
 交付前請確認：
 
@@ -79,4 +73,4 @@ PyInstaller 會將 Python 程式與 R001～R003 模組打包到 onedir 內容中
 git status --short
 ```
 
-沒有把 `Raw Data/`、`異常案件檢核結果.xlsx`、`.venv/` 或其他人事資料提交到 Repository。
+沒有把 `Raw Data/`、`異常案件檢核結果.xlsx`、`.venv/` 或其他人事資料提交到 Repository。設定檔變更後必須重新建置並重新驗收 `.exe`。

@@ -129,12 +129,12 @@ Windows 接手者至少應能依下列流程完成建置：
 2. 建立專案專用 virtual environment。
 3. 依依賴鎖定檔安裝套件。
 4. 執行自動化測試與三個 Rule 驗收測試。
-5. 以 Windows 執行 PyInstaller `onedir` 建置。
+5. 以 Windows 執行 PyInstaller `onefile` 建置。
 6. 在乾淨的 Windows 環境啟動打包結果，驗證 GUI、7 份 Raw Data 匯入、進度百分比、Rule 結果與 Excel 輸出。
 
-### 3.2.4 外部設定檔
+### 3.2.4 內嵌設定檔
 
-下列檔案不得只嵌入執行檔內，必須以可部署、可維護的外部檔案存在：
+第一版正式 Windows 交付採用 PyInstaller `onefile`。下列設定檔會嵌入單一執行檔，執行時由 PyInstaller 解壓至暫存資源目錄後讀取：
 
 ```text
 data/source_registry.yaml
@@ -142,7 +142,7 @@ data/health_insurance_identity_map.yaml
 rules/registry.yaml
 ```
 
-正式 Windows 版本應能從穩定的應用程式相對路徑讀取上述檔案。不得使用開發者個人絕對路徑。對照表或 Registry 的維護應可在不修改 Python 核心程式的情況下進行；檔案不存在、格式錯誤或設定衝突時，依 system error 規則處理。
+正式 Windows 版本必須從 PyInstaller onefile 的內嵌資源路徑讀取上述檔案，不得依賴使用者的目前工作目錄、開發者個人絕對路徑或執行檔旁的外部設定檔。設定檔內容若有變更，必須重新建置並重新驗收 Windows 執行檔；檔案不存在、格式錯誤或設定衝突時，依 system error 規則處理。
 
 DS07 是使用者每次執行時上傳的 Raw Data，不放入應用程式內建資料夾，也不得在程式碼中另存一份固定副本。`health_insurance_identity_map.yaml` 僅負責 DS05 推導後身份與 DS02 原始計費註記之間的 canonical 標準化，不取代 DS07。
 
@@ -1280,7 +1280,7 @@ R018 → R003 → R027 → R006
 └── README.md
 ```
 
-`data/` 與 `rules/registry.yaml` 為可部署、可維護的外部設定；`app/` 內的 Python 模組不得將這些內容複製成另一份硬編碼設定。`rules/R001.py` 等檔案是規則實作，`rules/registry.yaml` 是規則註冊設定。
+`data/` 與 `rules/registry.yaml` 是 Repository 內的單一設定來源，建置時嵌入 onefile 執行檔；`app/` 內的 Python 模組不得將這些內容複製成另一份硬編碼設定。`rules/R001.py` 等檔案是規則實作，`rules/registry.yaml` 是規則註冊設定。
 
 ---
 
@@ -1477,28 +1477,21 @@ Raw Data：
 - Windows 版本必須在 Windows 環境建置，不以 macOS 直接產生 Windows 執行檔。
 - 若日後需要支援 macOS 正式交付，必須另行建立 macOS 建置與驗收流程，不視為本版 Windows 交付的一部分。
 
-初期建議：
-
-```text
-onedir
-```
-
-待功能穩定後再評估：
+第一版固定使用：
 
 ```text
 onefile
 ```
 
-或安裝程式形式。
-
 ## 23.2 打包模式與資源
 
-第一版正式交付優先使用 `onedir`，以便檢查 DLL、Qt plugin、外部 YAML 與其他資源是否完整。`onefile` 僅於功能與部署流程穩定後另行評估。
+第一版正式交付使用 PyInstaller `onefile`，正式交付物為單一 `.exe`。PyInstaller 會將 Python 執行環境、Qt plugin、第三方套件、Rule Python 模組與三個 YAML 設定檔嵌入執行檔；啟動時由 PyInstaller 解壓至暫存資源目錄供程式讀取。
 
 打包結果必須：
 
 - 不要求使用者安裝 Python、pip、PySide6、Pandas 或 openpyxl。
-- 能從應用程式相對路徑載入外部 YAML 設定檔。
+- 只需交付單一 `.exe`，不要求使用者另外攜帶 `data/` 或 `rules/` 設定檔。
+- 能從 PyInstaller onefile 的內嵌資源路徑載入 YAML 設定檔。
 - 不依賴 macOS 絕對路徑、shell 指令或 macOS 專用檔案。
 - 正式 GUI 執行時不開啟開發者 terminal；開發模式才輸出詳細進度訊息。
 
@@ -1514,6 +1507,7 @@ Windows 打包結果至少必須驗證：
 6. Excel 包含「保費比對」與「系統錯誤」兩個工作表。
 7. 原始 Raw Data 不被覆寫。
 8. 正式執行不顯示 Python traceback、DataFrame exception 或開發者 terminal。
+9. 將單一 `.exe` 複製到不同工作目錄後仍可啟動，且不需要另外放置 `data/` 或 `rules/` 設定檔。
 
 ---
 
@@ -1585,7 +1579,7 @@ UI 應優先考量非技術背景之行政使用者，不應向使用者暴露�
 - R001～R003 自動化驗收測試
 - 本地端執行
 - macOS 開發與 Windows 10 / 11 64-bit 正式打包交接
-- PyInstaller `onedir` 打包
+- PyInstaller `onefile` 單一 `.exe` 打包
 
 以下屬於未納入本版或尚待後續定義的範圍：
 
@@ -1613,7 +1607,7 @@ UI 應優先考量非技術背景之行政使用者，不應向使用者暴露�
 3. `data/health_insurance_identity_map.yaml` 第一版實際配對內容的最終審核與持續擴充流程。
 4. 除第 10.6 節已確認的 FindingRecord 最低欄位外，其餘非必要的結果欄位與來源列追溯欄位。
 5. 大型資料的效能門檻與可接受執行時間。
-6. Windows 建置腳本、乾淨環境測試腳本、安裝程式與程式簽章流程。
+6. 乾淨環境測試腳本、安裝程式與程式簽章流程。
 7. 輸出檔案已存在、無寫入權限或暫存檔清理時的使用者提示。
 8. 是否保留歷次執行紀錄；第一版目前不保存。
 
