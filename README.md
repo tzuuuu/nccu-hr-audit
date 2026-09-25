@@ -9,6 +9,8 @@
 - 開發平台：macOS 可執行原始碼與測試，但不可直接產生 Windows 執行檔
 - 正式交付格式：PyInstaller `onefile` 單一 `.exe`
 
+Windows PyInstaller 的專案根目錄入口是 `mian.py`；`app/main.py` 保留為應用程式模組入口，供原始碼執行與被根目錄入口呼叫。
+
 ## 開發環境測試
 
 ```powershell

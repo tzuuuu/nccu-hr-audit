@@ -129,7 +129,7 @@ Windows 接手者至少應能依下列流程完成建置：
 2. 建立專案專用 virtual environment。
 3. 依依賴鎖定檔安裝套件。
 4. 執行自動化測試與三個 Rule 驗收測試。
-5. 以 Windows 執行 PyInstaller `onefile` 建置。
+5. 以 Repository 根目錄 `mian.py` 為入口，在 Windows 執行 PyInstaller `onefile` 建置。
 6. 在乾淨的 Windows 環境啟動打包結果，驗證 GUI、7 份 Raw Data 匯入、進度百分比、Rule 結果與 Excel 輸出。
 
 ### 3.2.4 內嵌設定檔
@@ -1232,6 +1232,7 @@ R018 → R003 → R027 → R006
 
 ```text
 政大人事室/
+├── mian.py
 ├── app/
 │   ├── main.py
 │   ├── ui/
@@ -1279,6 +1280,8 @@ R018 → R003 → R027 → R006
 ├── build_windows.ps1
 └── README.md
 ```
+
+`mian.py` 是 Windows PyInstaller 的專案根目錄入口，負責呼叫 `app.main.main()`；`app/main.py` 保留應用程式建立與啟動邏輯，不直接作為 Windows 打包 script。
 
 `data/` 與 `rules/registry.yaml` 是 Repository 內的單一設定來源，建置時嵌入 onefile 執行檔；`app/` 內的 Python 模組不得將這些內容複製成另一份硬編碼設定。`rules/R001.py` 等檔案是規則實作，`rules/registry.yaml` 是規則註冊設定。
 

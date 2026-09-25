@@ -23,6 +23,8 @@ py -3.12 -m venv .venv
 
 `requirements-build.txt` 會同時安裝執行依賴與固定版本的 PyInstaller。不要使用全域 Python 套件取代專案 `.venv`。
 
+Windows 建置入口使用 Repository 根目錄的 `mian.py`；`app/main.py` 是被根目錄入口呼叫的應用程式模組，不直接作為 PyInstaller 的 script 參數。
+
 ## 3. 建置
 
 在 Repository 根目錄執行：

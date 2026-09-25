@@ -13,6 +13,13 @@ class PackagingContractTests(unittest.TestCase):
         self.assertNotIn('"--onedir"', script)
         self.assertIn('"--add-data", "data;data"', script)
         self.assertIn('"--add-data", "rules\\registry.yaml;rules"', script)
+        self.assertIn('"mian.py"', script)
+
+    def test_root_windows_entrypoint_delegates_to_application_entrypoint(self) -> None:
+        entrypoint = (ROOT / "mian.py").read_text(encoding="utf-8")
+
+        self.assertIn("from app.main import main", entrypoint)
+        self.assertIn("raise SystemExit(main())", entrypoint)
 
     def test_delivery_documents_describe_single_executable(self) -> None:
         documents = (

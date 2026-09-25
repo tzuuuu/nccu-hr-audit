@@ -63,7 +63,7 @@ $pyInstallerArguments = @(
     "--collect-submodules", "rules",
     "--add-data", "data;data",
     "--add-data", "rules\registry.yaml;rules",
-    "app\main.py"
+    "mian.py"
 )
 Invoke-Checked -FilePath $VenvPython -ArgumentList $pyInstallerArguments
 
