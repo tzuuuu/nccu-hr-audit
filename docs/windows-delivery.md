@@ -24,6 +24,7 @@ py -3.12 -m venv .venv
 `requirements-build.txt` 會同時安裝執行依賴與固定版本的 PyInstaller。不要使用全域 Python 套件取代專案 `.venv`。
 
 Windows 建置入口使用 Repository 根目錄的 `mian.py`；`app/main.py` 是被根目錄入口呼叫的應用程式模組，不直接作為 PyInstaller 的 script 參數。
+建置使用 `assets/nccu-hr-audit-icon.ico` 設定 `.exe`、視窗與 Windows 工具列圖示。
 
 ## 3. 建置
 
@@ -64,6 +65,7 @@ PyInstaller 會將 Python 程式、R001～R003 模組與三個 YAML 設定檔嵌
 - 原始 Raw Data 未被覆寫。
 - 正式執行不顯示 Python traceback、DataFrame exception 或開發者 terminal。
 - 設定檔已嵌入執行檔，不需要另外放置或維護外部 YAML。
+- `.exe`、視窗左上角與 Windows 工具列都顯示 `nccu-hr-audit-icon`。
 
 ## 5. 交付內容
 

@@ -13,7 +13,11 @@ class PackagingContractTests(unittest.TestCase):
         self.assertNotIn('"--onedir"', script)
         self.assertIn('"--add-data", "data;data"', script)
         self.assertIn('"--add-data", "rules\\registry.yaml;rules"', script)
+        self.assertIn('"--icon", "assets\\nccu-hr-audit-icon.ico"', script)
+        self.assertIn('"--add-data", "assets\\nccu-hr-audit-icon.ico;assets"', script)
         self.assertIn('"mian.py"', script)
+
+        self.assertTrue((ROOT / "assets" / "nccu-hr-audit-icon.ico").is_file())
 
     def test_root_windows_entrypoint_delegates_to_application_entrypoint(self) -> None:
         entrypoint = (ROOT / "mian.py").read_text(encoding="utf-8")

@@ -1233,6 +1233,8 @@ R018 → R003 → R027 → R006
 ```text
 政大人事室/
 ├── mian.py
+├── assets/
+│   └── nccu-hr-audit-icon.ico
 ├── app/
 │   ├── main.py
 │   ├── ui/
@@ -1283,7 +1285,7 @@ R018 → R003 → R027 → R006
 
 `mian.py` 是 Windows PyInstaller 的專案根目錄入口，負責呼叫 `app.main.main()`；`app/main.py` 保留應用程式建立與啟動邏輯，不直接作為 Windows 打包 script。
 
-`data/` 與 `rules/registry.yaml` 是 Repository 內的單一設定來源，建置時嵌入 onefile 執行檔；`app/` 內的 Python 模組不得將這些內容複製成另一份硬編碼設定。`rules/R001.py` 等檔案是規則實作，`rules/registry.yaml` 是規則註冊設定。
+`data/` 與 `rules/registry.yaml` 是 Repository 內的單一設定來源，建置時嵌入 onefile 執行檔；`assets/nccu-hr-audit-icon.ico` 是正式圖示資源，建置時同樣嵌入並套用於 `.exe`、視窗左上角與 Windows 工具列。`app/` 內的 Python 模組不得將這些內容複製成另一份硬編碼設定。`rules/R001.py` 等檔案是規則實作，`rules/registry.yaml` 是規則註冊設定。
 
 ---
 
@@ -1495,6 +1497,7 @@ onefile
 - 不要求使用者安裝 Python、pip、PySide6、Pandas 或 openpyxl。
 - 只需交付單一 `.exe`，不要求使用者另外攜帶 `data/` 或 `rules/` 設定檔。
 - 能從 PyInstaller onefile 的內嵌資源路徑載入 YAML 設定檔。
+- 使用 `assets/nccu-hr-audit-icon.ico` 作為 `.exe`、視窗左上角與 Windows 工具列圖示。
 - 不依賴 macOS 絕對路徑、shell 指令或 macOS 專用檔案。
 - 正式 GUI 執行時不開啟開發者 terminal；開發模式才輸出詳細進度訊息。
 
@@ -1511,6 +1514,7 @@ Windows 打包結果至少必須驗證：
 7. 原始 Raw Data 不被覆寫。
 8. 正式執行不顯示 Python traceback、DataFrame exception 或開發者 terminal。
 9. 將單一 `.exe` 複製到不同工作目錄後仍可啟動，且不需要另外放置 `data/` 或 `rules/` 設定檔。
+10. `.exe`、視窗左上角與 Windows 工具列均顯示 `nccu-hr-audit-icon`。
 
 ---
 

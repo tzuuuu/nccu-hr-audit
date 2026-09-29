@@ -45,6 +45,7 @@ class GuiWorkflowTests(unittest.TestCase):
         self.assertGreaterEqual(window.width(), 1200)
         self.assertTrue(window.clear_button.isEnabled())
         self.assertFalse(window.start_button.isEnabled())
+        self.assertFalse(window.windowIcon().isNull())
         self.assertIn("已上傳 0 / 7", window.upload_summary.text())
         self.assertIn("缺少資料 7 份", window.upload_summary.text())
 

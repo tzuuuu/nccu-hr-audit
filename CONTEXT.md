@@ -94,7 +94,7 @@ _Avoid_: 以姓名判斷重複、以來源資料列編號判斷結果唯一性
 
 **開發進度訊息**：terminal 詳細進度只在開發模式輸出；正式打包版不要求使用者查看 terminal，僅提供 GUI 百分比與友善錯誤訊息。
 
-**Windows 正式交付格式**：第一版使用 PyInstaller `onefile`，正式交付為單一 `.exe`。Windows 建置入口使用 Repository 根目錄的 `mian.py`，由它呼叫 `app/main.py`。`data/source_registry.yaml`、`data/health_insurance_identity_map.yaml` 與 `rules/registry.yaml` 建置時嵌入執行檔；使用者不需另外攜帶設定檔。設定檔內容變更後必須重新建置並重新驗收 Windows 執行檔。
+**Windows 正式交付格式**：第一版使用 PyInstaller `onefile`，正式交付為單一 `.exe`。Windows 建置入口使用 Repository 根目錄的 `mian.py`，由它呼叫 `app/main.py`。`data/source_registry.yaml`、`data/health_insurance_identity_map.yaml`、`rules/registry.yaml` 與 `assets/nccu-hr-audit-icon.ico` 建置時嵌入執行檔；圖示同時套用於 `.exe`、視窗左上角與 Windows 工具列。使用者不需另外攜帶設定檔或圖示檔。設定檔內容變更後必須重新建置並重新驗收 Windows 執行檔。
 
 **開發日誌資料保護**：terminal 開發日誌只輸出階段、Rule ID、處理筆數與百分比，不輸出姓名、身分證號或原始身份值。
 

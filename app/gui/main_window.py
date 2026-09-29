@@ -7,7 +7,9 @@ import sys
 from typing import Mapping
 
 from PySide6.QtCore import QObject, Qt, QThread, Signal, Slot
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
+    QApplication,
     QFileDialog,
     QFrame,
     QGridLayout,
@@ -169,6 +171,13 @@ class MainWindow(QMainWindow):
         self._worker: WorkflowWorker | None = None
 
         self.setWindowTitle("政大人事資料檢核工具")
+        icon_path = self.project_root / "assets" / "nccu-hr-audit-icon.ico"
+        if icon_path.is_file():
+            application_icon = QIcon(str(icon_path))
+            application = QApplication.instance()
+            if application is not None:
+                application.setWindowIcon(application_icon)
+            self.setWindowIcon(application_icon)
         self.resize(1280, 960)
         self._build_ui()
         self._refresh_upload_summary()
