@@ -5,9 +5,10 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
-from app.gui.main_window import MainWindow, _default_project_root
+from app.gui.main_window import FileUploadCard, MainWindow, _default_project_root
 from app.gui.workflow import (
     SOURCE_ORDER,
     ProgressUpdate,
@@ -43,6 +44,22 @@ class GuiWorkflowTests(unittest.TestCase):
 
         self.assertEqual(tuple(window.cards), SOURCE_ORDER)
         self.assertGreaterEqual(window.width(), 1200)
+        self.assertTrue(
+            all(
+                (card.width(), card.height())
+                == (FileUploadCard.CARD_WIDTH, FileUploadCard.CARD_HEIGHT)
+                for card in window.cards.values()
+            )
+        )
+        self.assertTrue(window.scroll_area.widgetResizable())
+        self.assertEqual(
+            window.scroll_area.horizontalScrollBarPolicy(),
+            Qt.ScrollBarPolicy.ScrollBarAsNeeded,
+        )
+        self.assertEqual(
+            window.scroll_area.verticalScrollBarPolicy(),
+            Qt.ScrollBarPolicy.ScrollBarAsNeeded,
+        )
         self.assertTrue(window.clear_button.isEnabled())
         self.assertFalse(window.start_button.isEnabled())
         self.assertFalse(window.windowIcon().isNull())

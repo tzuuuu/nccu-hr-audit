@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QProgressBar,
+    QScrollArea,
     QSizePolicy,
     QTableWidget,
     QTableWidgetItem,
@@ -55,6 +56,9 @@ STAGE_NAMES = {
 class FileUploadCard(QFrame):
     """單一固定 Data Source 的檔案上傳卡片。"""
 
+    CARD_WIDTH = 360
+    CARD_HEIGHT = 160
+
     file_requested = Signal(str)
 
     def __init__(self, spec: SourceSpec, parent: QWidget | None = None) -> None:
@@ -66,12 +70,15 @@ class FileUploadCard(QFrame):
 
         self.setFrameShape(QFrame.Shape.StyledPanel)
         self.setObjectName("uploadCard")
+        self.setFixedSize(self.CARD_WIDTH, self.CARD_HEIGHT)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 10, 12, 10)
+        layout.setSpacing(6)
 
         title_layout = QHBoxLayout()
         title = QLabel(f"{spec.source_id}｜{spec.display_name}")
-        title.setWordWrap(True)
+        title.setWordWrap(False)
+        title.setFixedHeight(24)
         title.setSizePolicy(
             QSizePolicy.Policy.Expanding,
             QSizePolicy.Policy.Preferred,
@@ -79,6 +86,8 @@ class FileUploadCard(QFrame):
         title.setStyleSheet("font-weight: 600;")
         self.status_label = QLabel("尚未選擇")
         self.status_label.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.status_label.setMinimumWidth(64)
+        self.status_label.setFixedHeight(24)
         self.status_label.setSizePolicy(
             QSizePolicy.Policy.Minimum,
             QSizePolicy.Policy.Preferred,
@@ -89,15 +98,18 @@ class FileUploadCard(QFrame):
 
         self.file_label = QLabel("尚未選擇檔案")
         self.file_label.setWordWrap(True)
+        self.file_label.setFixedHeight(34)
         self.file_label.setStyleSheet("color: #666;")
         layout.addWidget(self.file_label)
 
         self.detail_label = QLabel("支援格式：.xlsx")
         self.detail_label.setWordWrap(True)
+        self.detail_label.setFixedHeight(34)
         self.detail_label.setStyleSheet("color: #666; font-size: 11px;")
         layout.addWidget(self.detail_label)
 
         self.select_button = QPushButton("選擇檔案")
+        self.select_button.setFixedHeight(28)
         self.select_button.clicked.connect(lambda: self.file_requested.emit(self.source_id))
         layout.addWidget(self.select_button)
 
@@ -185,7 +197,23 @@ class MainWindow(QMainWindow):
     def _build_ui(self) -> None:
         root = QWidget()
         self.setCentralWidget(root)
-        layout = QVBoxLayout(root)
+        root_layout = QVBoxLayout(root)
+        root_layout.setContentsMargins(0, 0, 0, 0)
+
+        self.scroll_area = QScrollArea()
+        self.scroll_area.setWidgetResizable(True)
+        self.scroll_area.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll_area.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAsNeeded
+        )
+        self.scroll_area.setVerticalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAsNeeded
+        )
+        scroll_content = QWidget()
+        self.scroll_area.setWidget(scroll_content)
+        root_layout.addWidget(self.scroll_area)
+
+        layout = QVBoxLayout(scroll_content)
         layout.setContentsMargins(24, 20, 24, 20)
         layout.setSpacing(14)
 
