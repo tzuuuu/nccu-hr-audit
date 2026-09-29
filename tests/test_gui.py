@@ -72,6 +72,43 @@ class GuiWorkflowTests(unittest.TestCase):
                 with patch.object(sys, "_MEIPASS", directory, create=True):
                     self.assertEqual(_default_project_root(), Path(directory))
 
+    def test_upload_cards_reflow_by_window_width(self) -> None:
+        window = MainWindow(ROOT)
+        self.addCleanup(window.close)
+        window.show()
+
+        def card_rows() -> list[list[str]]:
+            self.application.processEvents()
+            rows: dict[int, list[tuple[int, str]]] = {}
+            for source_id, card in window.cards.items():
+                rows.setdefault(card.y(), []).append((card.x(), source_id))
+            return [
+                [source_id for _, source_id in sorted(items)]
+                for _, items in sorted(rows.items())
+            ]
+
+        window.resize(900, 960)
+        narrow_rows = card_rows()
+        window.resize(1280, 960)
+        default_rows = card_rows()
+        window.resize(1800, 960)
+        wide_rows = card_rows()
+
+        self.assertGreater(len(narrow_rows), len(default_rows))
+        self.assertGreater(len(default_rows), len(wide_rows))
+        self.assertEqual(
+            [source_id for row in narrow_rows for source_id in row],
+            list(SOURCE_ORDER),
+        )
+        self.assertEqual(
+            [source_id for row in default_rows for source_id in row],
+            list(SOURCE_ORDER),
+        )
+        self.assertEqual(
+            [source_id for row in wide_rows for source_id in row],
+            list(SOURCE_ORDER),
+        )
+
     def test_clear_data_button_resets_uploads_results_and_progress(self) -> None:
         window = MainWindow(ROOT)
         self.addCleanup(window.close)

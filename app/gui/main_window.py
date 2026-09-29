@@ -6,16 +6,17 @@ from pathlib import Path
 import sys
 from typing import Mapping
 
-from PySide6.QtCore import QObject, Qt, QThread, Signal, Slot
+from PySide6.QtCore import QObject, QRect, QSize, Qt, QThread, Signal, Slot
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
     QFrame,
-    QGridLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
+    QLayout,
+    QLayoutItem,
     QMainWindow,
     QMessageBox,
     QPushButton,
@@ -51,6 +52,93 @@ STAGE_NAMES = {
     "AGGREGATE": "結果彙整",
     "EXPORT": "匯出",
 }
+
+
+class FlowLayout(QLayout):
+    """依可用寬度排列子元件，放不下時自動換到下一列。"""
+
+    def __init__(self, parent: QWidget | None = None, spacing: int = 10) -> None:
+        super().__init__(parent)
+        self._items: list[QLayoutItem] = []
+        self.setSpacing(spacing)
+
+    def addItem(self, item: QLayoutItem) -> None:
+        self._items.append(item)
+
+    def count(self) -> int:
+        return len(self._items)
+
+    def itemAt(self, index: int) -> QLayoutItem | None:
+        if 0 <= index < len(self._items):
+            return self._items[index]
+        return None
+
+    def takeAt(self, index: int) -> QLayoutItem | None:
+        if 0 <= index < len(self._items):
+            return self._items.pop(index)
+        return None
+
+    def expandingDirections(self) -> Qt.Orientations:
+        return Qt.Orientations()
+
+    def hasHeightForWidth(self) -> bool:
+        return True
+
+    def heightForWidth(self, width: int) -> int:
+        return self._do_layout(0, 0, width, 0, True)
+
+    def setGeometry(self, rect: QRect) -> None:
+        super().setGeometry(rect)
+        self._do_layout(rect.x(), rect.y(), rect.width(), rect.height(), False)
+
+    def sizeHint(self) -> QSize:
+        return self.minimumSize()
+
+    def minimumSize(self) -> QSize:
+        size = QSize(0, 0)
+        for item in self._items:
+            size = size.expandedTo(item.minimumSize())
+        left, top, right, bottom = self.getContentsMargins()
+        size += QSize(left + right, top + bottom)
+        return size
+
+    def _do_layout(
+        self,
+        x: int,
+        y: int,
+        width: int,
+        height: int,
+        test_only: bool,
+    ) -> int:
+        del height
+        left, top, right, bottom = self.getContentsMargins()
+        effective_x = x + left
+        effective_y = y + top
+        effective_right = x + width - right
+        current_x = effective_x
+        current_y = effective_y
+        line_height = 0
+        spacing = self.spacing()
+
+        for item in self._items:
+            item_size = item.sizeHint()
+            next_x = current_x + item_size.width()
+            if (
+                current_x > effective_x
+                and next_x > effective_right
+            ):
+                current_x = effective_x
+                current_y += line_height + spacing
+                next_x = current_x + item_size.width()
+                line_height = 0
+            if not test_only:
+                item.setGeometry(
+                    QRect(current_x, current_y, item_size.width(), item_size.height())
+                )
+            current_x = next_x + spacing
+            line_height = max(line_height, item_size.height())
+
+        return current_y + line_height + bottom - y
 
 
 class FileUploadCard(QFrame):
@@ -233,14 +321,13 @@ class MainWindow(QMainWindow):
         layout.addLayout(heading)
 
         upload_group = QGroupBox("資料匯入")
-        upload_layout = QGridLayout(upload_group)
-        upload_layout.setSpacing(10)
-        for index, source_id in enumerate(SOURCE_ORDER):
+        upload_layout = FlowLayout(upload_group)
+        upload_layout.setContentsMargins(12, 10, 12, 10)
+        for source_id in SOURCE_ORDER:
             card = FileUploadCard(self.registry[source_id])
             card.file_requested.connect(self._choose_file)
             self.cards[source_id] = card
-            row, column = divmod(index, 3)
-            upload_layout.addWidget(card, row, column)
+            upload_layout.addWidget(card)
         layout.addWidget(upload_group)
 
         self.inline_alert = QLabel()
