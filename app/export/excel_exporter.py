@@ -8,6 +8,7 @@ from collections import defaultdict
 import pandas as pd
 
 from app.data.context import DataContext
+from app.data.identity import InvalidIdentityError, normalize_identity
 from app.engine.result_aggregator import AggregatedResult
 
 
@@ -48,7 +49,7 @@ def export_results(
             if case_name not in cases_by_employee[summary.employee_id]:
                 cases_by_employee[summary.employee_id].append(case_name)
     premium["異常案例"] = employee_ids.map(
-        lambda value: "、".join(cases_by_employee.get(str(value).strip(), ()))
+        lambda value: "、".join(cases_by_employee.get(_linkable_identity(value) or "", ()))
     )
     premium.columns = [*ds01.original_headers, "異常案例"]
 
@@ -76,3 +77,10 @@ def export_results(
     except Exception as exc:
         raise ExportError(f"無法輸出結果檔案：{target}") from exc
     return target
+
+
+def _linkable_identity(value: object) -> str | None:
+    try:
+        return normalize_identity(value)
+    except InvalidIdentityError:
+        return None

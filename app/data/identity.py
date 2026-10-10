@@ -9,7 +9,7 @@ import pandas as pd
 
 
 DESTROYED_ID_MARKER = "#N/A"
-IDENTITY_PATTERN = re.compile(r"^[A-Z][0-9]{9}$")
+IDENTITY_PATTERN = re.compile(r"^[A-Za-z0-9]+$")
 
 
 class InvalidIdentityError(ValueError):
@@ -34,11 +34,14 @@ def clean_identity(value: Any) -> str:
 
 
 def normalize_identity(value: Any) -> str | None:
-    """將身分證字號轉為可關聯值；空白與 ``#N/A`` 回傳 ``None``。"""
+    """將身分證字號轉為可關聯值；空白與 ``#N/A`` 回傳 ``None``。
+
+    英文字母大小寫不影響身分識別，統一以大寫形式作為內部關聯鍵。
+    """
 
     cleaned = clean_identity(value)
     if cleaned == "" or cleaned == DESTROYED_ID_MARKER:
         return None
     if not IDENTITY_PATTERN.fullmatch(cleaned):
         raise InvalidIdentityError(cleaned)
-    return cleaned
+    return cleaned.upper()

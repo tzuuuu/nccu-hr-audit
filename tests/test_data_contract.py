@@ -1,5 +1,6 @@
 from pathlib import Path
 import json
+from shutil import copy2
 from tempfile import TemporaryDirectory
 from types import MappingProxyType
 import unittest
@@ -13,6 +14,7 @@ from app.data.canonical_mapping import (
     CanonicalIdentityMap,
     load_canonical_identity_map,
 )
+from app.data.identity import InvalidIdentityError, normalize_identity
 from app.data.loader import LoadedSource, SourceLoadError, load_source
 from app.data.normalizer import (
     STANDARDIZED_IDENTITY_COLUMN,
@@ -26,10 +28,11 @@ from app.engine.dependency_checker import (
     ensure_rule_dependencies,
 )
 from app.engine.models import RuleContext
-from app.engine.result_aggregator import AggregatedResult
+from app.engine.result_aggregator import AggregatedResult, EmployeeSummary
 from app.engine.rule_engine import run_enabled_rules
 from app.engine.rule_loader import RuleConfig, load_rule_callable, load_rule_registry
 from app.export.excel_exporter import export_results
+from app.gui.workflow import run_workflow
 from rules.R001 import run as run_r001
 from rules.R002 import run as run_r002
 from rules.R003 import run as run_r003
@@ -105,13 +108,40 @@ class DataContractTests(unittest.TestCase):
         self.assertIn("保費_個人負擔", loaded.columns)
         self.assertTrue(validate_loaded_source(loaded).valid)
 
-    def test_identifier_fields_require_uppercase_letter_and_nine_digits(self) -> None:
+    def test_identifier_fields_accept_lowercase_and_extended_alphanumeric_values(self) -> None:
         spec = self.registry["DS01"]
         frame = pd.DataFrame(
             [
                 {
                     "__source_row_number": 8,
-                    "身分證號": "a123456789",
+                    "身分證號": "ab12345678",
+                    "姓名": "測試員工",
+                    "健自比對結果": "",
+                    "健雇比對結果": "",
+                }
+            ]
+        )
+        loaded = LoadedSource(
+            spec=spec,
+            path=Path("invalid.xlsx"),
+            sheet_name="Sheet1",
+            raw_headers=spec.required_fields,
+            columns=tuple(frame.columns),
+            frame=frame,
+        )
+
+        report = validate_loaded_source(loaded)
+
+        self.assertTrue(report.valid)
+        self.assertEqual(report.invalid_identifier_rows, ())
+
+    def test_identifier_fields_reject_special_characters(self) -> None:
+        spec = self.registry["DS01"]
+        frame = pd.DataFrame(
+            [
+                {
+                    "__source_row_number": 8,
+                    "身分證號": "AB-1234567",
                     "姓名": "測試員工",
                     "健自比對結果": "",
                     "健雇比對結果": "",
@@ -132,7 +162,7 @@ class DataContractTests(unittest.TestCase):
         self.assertFalse(report.valid)
         self.assertEqual(
             report.invalid_identifier_rows,
-            ((8, "身分證號", "a123456789"),),
+            ((8, "身分證號", "AB-1234567"),),
         )
 
     def test_valid_identifier_passes_schema_validation(self) -> None:
@@ -342,6 +372,67 @@ class DataContractTests(unittest.TestCase):
             {"石曦", "原森"},
         )
 
+    def test_real_raw_data_accepts_extended_case_insensitive_identity_formats(self) -> None:
+        baseline = run_workflow(
+            {source_id: path for source_id, path in SOURCE_FILES.items()},
+            project_root=ROOT,
+        )
+        baseline_aggregated = baseline.engine_result.aggregated
+        self.assertTrue(baseline_aggregated.employee_summaries)
+        selected_identity = baseline_aggregated.employee_summaries[0].employee_id
+
+        for replacement in ("aB12345678", "pass9x"):
+            with self.subTest(replacement=replacement), TemporaryDirectory() as directory:
+                uploaded_files: dict[str, Path] = {}
+                changed_sources = 0
+                for source_id, source_path in SOURCE_FILES.items():
+                    target_path = Path(directory) / source_path.name
+                    copy2(source_path, target_path)
+                    workbook = load_workbook(target_path)
+                    changed = False
+                    for worksheet in workbook.worksheets:
+                        for row in worksheet.iter_rows():
+                            for cell in row:
+                                try:
+                                    normalized = normalize_identity(cell.value)
+                                except InvalidIdentityError:
+                                    continue
+                                if normalized == selected_identity:
+                                    cell.value = replacement
+                                    changed = True
+                    workbook.save(target_path)
+                    workbook.close()
+                    uploaded_files[source_id] = target_path
+                    changed_sources += int(changed)
+
+                self.assertGreaterEqual(changed_sources, 2)
+                result = run_workflow(uploaded_files, project_root=ROOT)
+                aggregated = result.engine_result.aggregated
+                expected_identity = normalize_identity(replacement)
+                expected_summary = {
+                    (
+                        summary.rule_id,
+                        expected_identity if summary.employee_id == selected_identity else summary.employee_id,
+                        summary.employee_name,
+                        summary.case_names,
+                    )
+                    for summary in baseline_aggregated.employee_summaries
+                }
+                actual_summary = {
+                    (summary.rule_id, summary.employee_id, summary.employee_name, summary.case_names)
+                    for summary in aggregated.employee_summaries
+                }
+
+                self.assertEqual(actual_summary, expected_summary)
+                self.assertEqual(
+                    len(aggregated.findings),
+                    len(baseline_aggregated.findings),
+                )
+                self.assertEqual(
+                    len(aggregated.system_errors),
+                    len(baseline_aggregated.system_errors),
+                )
+
     def test_ds03_flattens_two_level_headers(self) -> None:
         loaded = load_source("DS03", SOURCE_FILES["DS03"], self.registry["DS03"])
         self.assertIn("保費_個人負擔", loaded.columns)
@@ -458,6 +549,29 @@ class DataContractTests(unittest.TestCase):
             workbook.close()
 
         self.assertEqual(exported_headers, [*headers, "異常案例"])
+
+    def test_export_matches_case_insensitive_identity_key(self) -> None:
+        spec = self.registry["DS01"]
+        with TemporaryDirectory() as directory:
+            source_path = Path(directory) / "lowercase.xlsx"
+            output_path = Path(directory) / "result.xlsx"
+            pd.DataFrame(
+                [["ab12345678", "測試員工", "", ""]],
+                columns=spec.required_fields,
+            ).to_excel(source_path, index=False)
+            loaded = load_source("DS01", source_path, spec)
+            context = DataContext.from_loaded_sources({"DS01": loaded})
+            aggregated = AggregatedResult(
+                (),
+                (EmployeeSummary("R001", "AB12345678", "測試員工", ("測試案例",)),),
+                (),
+            )
+
+            export_results(output_path, context, aggregated)
+
+            premium = pd.read_excel(output_path, sheet_name="保費比對", engine="openpyxl")
+
+        self.assertEqual(premium.loc[0, "異常案例"], "測試案例")
 
     def test_excel_temporary_file_is_rejected(self) -> None:
         temporary_path = RAW_DATA / "~$眷一眷二健保減免身分對照.xlsx"
