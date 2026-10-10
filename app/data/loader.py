@@ -1,7 +1,7 @@
-"""Excel Raw Data Loader。
+"""Raw Data Loader。
 
-此模組是 Excel 與 DataContext 之間的 Adapter。上層只需提供 source ID
-與檔案路徑，不需知道 Sheet、標題列或 DS03 多層標題的細節。
+此模組是 Raw Data 與 DataContext 之間的 Adapter。上層只需提供 source ID
+與檔案路徑，不需知道工作表、標題列或 DS03 多層標題的細節。
 """
 
 from __future__ import annotations
@@ -189,27 +189,66 @@ def _nonblank_row_mask(frame: pd.DataFrame) -> pd.Series:
     return frame.apply(lambda column: column.map(lambda value: not _is_blank(value))).any(axis=1)
 
 
+def _read_csv(source_path: Path) -> tuple[pd.DataFrame, str]:
+    """讀取常見 Excel 匯出的 CSV，並保留原始空白與 `#N/A` 文字。"""
+
+    last_error: UnicodeDecodeError | None = None
+    for encoding in ("utf-8-sig", "cp950", "big5"):
+        try:
+            return (
+                pd.read_csv(
+                    source_path,
+                    header=None,
+                    dtype=object,
+                    encoding=encoding,
+                    keep_default_na=False,
+                ),
+                "(CSV)",
+            )
+        except UnicodeDecodeError as exc:
+            last_error = exc
+
+    if last_error is not None:
+        raise last_error
+    raise ValueError("CSV 沒有可用的文字編碼。")
+
+
+def _read_excel(source_path: Path) -> tuple[pd.DataFrame, str]:
+    """依副檔名選擇 .xlsx 或 Excel 97–2003 .xls 的讀取引擎。"""
+
+    engine = "xlrd" if source_path.suffix.lower() == ".xls" else "openpyxl"
+    with pd.ExcelFile(source_path, engine=engine) as excel_file:
+        sheet_name = str(excel_file.sheet_names[0])
+        raw = pd.read_excel(
+            excel_file,
+            sheet_name=0,
+            header=None,
+            dtype=object,
+        )
+    return raw, sheet_name
+
+
 def load_source(source_id: str, path: str | Path, spec: SourceSpec) -> LoadedSource:
-    """依指定 SourceSpec 載入一份 `.xlsx` Raw Data。"""
+    """依指定 SourceSpec 載入一份 Raw Data。"""
 
     source_path = Path(path)
-    if source_path.suffix.lower() != ".xlsx":
-        raise SourceLoadError(f"{source_id} 只支援 .xlsx 檔案：{source_path.name}")
+    extension = source_path.suffix.lower()
+    if extension not in spec.file_extensions:
+        supported = "、".join(spec.file_extensions)
+        raise SourceLoadError(
+            f"{source_id} 只支援 {supported} 檔案：{source_path.name}"
+        )
     if source_path.name.startswith("~$"):
         raise SourceLoadError(f"不得選取 Excel 暫存檔：{source_path.name}")
     if not source_path.is_file():
         raise SourceLoadError(f"找不到 {source_id} 檔案：{source_path}")
 
     try:
-        with pd.ExcelFile(source_path, engine="openpyxl") as excel_file:
-            sheet_name = str(excel_file.sheet_names[0])
-            raw = pd.read_excel(
-                excel_file,
-                sheet_name=0,
-                header=None,
-                dtype=object,
-            )
-    except Exception as exc:  # pandas/openpyxl 的錯誤需轉成可理解訊息。
+        if extension == ".csv":
+            raw, sheet_name = _read_csv(source_path)
+        else:
+            raw, sheet_name = _read_excel(source_path)
+    except Exception as exc:  # pandas 與各格式引擎的錯誤需轉成可理解訊息。
         raise SourceLoadError(f"無法讀取 {source_id}：{source_path.name}") from exc
 
     if raw.empty:

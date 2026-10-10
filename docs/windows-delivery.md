@@ -51,11 +51,11 @@ PyInstaller 會將 Python 程式、R001～R003 模組與三個 YAML 設定檔嵌
 
 ## 4. 乾淨 Windows 驗收
 
-將單一 `dist/政大人事資料檢核工具.exe` 複製到未安裝 Python、PySide6、Pandas 或 openpyxl 的 Windows 10／11 64-bit 測試環境，並可放在不同工作目錄，確認：
+將單一 `dist/政大人事資料檢核工具.exe` 複製到未安裝 Python、PySide6、Pandas、openpyxl 或 xlrd 的 Windows 10／11 64-bit 測試環境，並可放在不同工作目錄，確認：
 
 - 可以啟動 GUI。
 - 不會要求安裝 Python 或其他 Python 套件。
-- 可以選取並讀取 7 份 `.xlsx` Raw Data。
+- 可以選取並讀取 7 份 Raw Data；DS02 可使用 `.xlsx` 或 `.csv`，DS03 可使用 `.xlsx` 或 Excel 97–2003 `.xls`。
 - GUI 會顯示檢核進度，且最後進度為 100%。
 - R001 預期為朱灣、日坡、丹坡、雲川、丹岩。
 - R002 預期為 35 位員工。

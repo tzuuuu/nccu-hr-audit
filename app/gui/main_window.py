@@ -153,6 +153,7 @@ class FileUploadCard(QFrame):
         super().__init__(parent)
         self.source_id = spec.source_id
         self.display_name = spec.display_name
+        self.file_extensions = spec.file_extensions
         self.selected_path: Path | None = None
         self.is_valid = False
 
@@ -190,7 +191,7 @@ class FileUploadCard(QFrame):
         self.file_label.setStyleSheet("color: #666;")
         layout.addWidget(self.file_label)
 
-        self.detail_label = QLabel("支援格式：.xlsx")
+        self.detail_label = QLabel(self._supported_format_text())
         self.detail_label.setWordWrap(True)
         self.detail_label.setFixedHeight(34)
         self.detail_label.setStyleSheet("color: #666; font-size: 11px;")
@@ -207,7 +208,7 @@ class FileUploadCard(QFrame):
         self.selected_path = None
         self.is_valid = False
         self.file_label.setText("尚未選擇檔案")
-        self.detail_label.setText("支援格式：.xlsx")
+        self.detail_label.setText(self._supported_format_text())
         self.select_button.setText("選擇檔案")
         self.set_status("尚未選擇", "#666")
 
@@ -232,6 +233,10 @@ class FileUploadCard(QFrame):
     def set_status(self, text: str, color: str) -> None:
         self.status_label.setText(text)
         self.status_label.setStyleSheet(f"color: {color}; font-weight: 600;")
+
+    def _supported_format_text(self) -> str:
+        extensions = "、".join(self.file_extensions)
+        return f"支援格式：{extensions}"
 
 
 class WorkflowWorker(QObject):
@@ -377,11 +382,13 @@ class MainWindow(QMainWindow):
     @Slot(str)
     def _choose_file(self, source_id: str) -> None:
         spec = self.registry[source_id]
+        patterns = " ".join(f"*{extension}" for extension in spec.file_extensions)
+        file_filter = f"支援格式 ({patterns})"
         file_path, _ = QFileDialog.getOpenFileName(
             self,
             f"選擇{spec.display_name}",
             "",
-            "Excel 檔案 (*.xlsx)",
+            file_filter,
         )
         if not file_path:
             return

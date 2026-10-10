@@ -21,7 +21,8 @@ class SourceSpec:
     """單一 Raw Data 的載入契約。
 
     `header_rows`、`data_start_row` 與 `source_row` 都使用 Excel 的 1-based
-    列號，讓設定可以直接對照原始檔案。
+    列號，讓設定可以直接對照原始檔案。`file_extensions` 定義該來源允許的
+    副檔名，未特別設定時預設為 `.xlsx`。
     """
 
     source_id: str
@@ -31,6 +32,7 @@ class SourceSpec:
     required_fields: tuple[str, ...]
     text_fields: tuple[str, ...] = ()
     identifier_fields: tuple[str, ...] = ()
+    file_extensions: tuple[str, ...] = (".xlsx",)
 
 
 def _parse_registry_text(text: str) -> dict[str, Any]:
@@ -87,6 +89,10 @@ def load_source_registry(path: str | Path) -> dict[str, SourceSpec]:
             identifier_fields = tuple(
                 str(field).strip() for field in raw_config.get("identifier_fields", [])
             )
+            file_extensions = tuple(
+                str(extension).strip().lower()
+                for extension in raw_config.get("file_extensions", [".xlsx"])
+            )
         except (KeyError, TypeError, ValueError) as exc:
             raise SourceRegistryError(f"{source_id} 的 Registry 設定不完整。") from exc
 
@@ -102,6 +108,15 @@ def load_source_registry(path: str | Path) -> dict[str, SourceSpec]:
             raise SourceRegistryError(f"{source_id} 的 required_fields 不得重複。")
         if len(set(identifier_fields)) != len(identifier_fields):
             raise SourceRegistryError(f"{source_id} 的 identifier_fields 不得重複。")
+        if (
+            not file_extensions
+            or any(not extension.startswith(".") for extension in file_extensions)
+            or any(len(extension) <= 1 for extension in file_extensions)
+            or len(set(file_extensions)) != len(file_extensions)
+        ):
+            raise SourceRegistryError(
+                f"{source_id} 的 file_extensions 必須是包含點號且不得重複的副檔名。"
+            )
 
         specs[source_id] = SourceSpec(
             source_id=source_id,
@@ -111,6 +126,7 @@ def load_source_registry(path: str | Path) -> dict[str, SourceSpec]:
             required_fields=required_fields,
             text_fields=text_fields,
             identifier_fields=identifier_fields,
+            file_extensions=file_extensions,
         )
 
     if not specs:

@@ -65,12 +65,28 @@ class GuiWorkflowTests(unittest.TestCase):
         self.assertFalse(window.windowIcon().isNull())
         self.assertIn("已上傳 0 / 7", window.upload_summary.text())
         self.assertIn("缺少資料 7 份", window.upload_summary.text())
+        self.assertIn(".csv", window.cards["DS02"].detail_label.text())
+        self.assertIn(".xls", window.cards["DS03"].detail_label.text())
 
     def test_frozen_application_uses_pyinstaller_extracted_resource_root(self) -> None:
         with TemporaryDirectory() as directory:
             with patch.object(sys, "frozen", True, create=True):
                 with patch.object(sys, "_MEIPASS", directory, create=True):
                     self.assertEqual(_default_project_root(), Path(directory))
+
+    def test_file_dialog_filters_follow_source_supported_extensions(self) -> None:
+        window = MainWindow(ROOT)
+        self.addCleanup(window.close)
+
+        with patch(
+            "app.gui.main_window.QFileDialog.getOpenFileName",
+            return_value=("", ""),
+        ) as chooser:
+            window._choose_file("DS02")
+            self.assertEqual(chooser.call_args.args[3], "支援格式 (*.xlsx *.csv)")
+
+            window._choose_file("DS03")
+            self.assertEqual(chooser.call_args.args[3], "支援格式 (*.xlsx *.xls)")
 
     def test_upload_cards_reflow_by_window_width(self) -> None:
         window = MainWindow(ROOT)

@@ -80,7 +80,7 @@
 |---|---|
 | 程式語言 | Python |
 | GUI | PySide6 |
-| Excel Input | Pandas + openpyxl |
+| Raw Data Input | Pandas + openpyxl + xlrd；CSV 使用 Pandas |
 | Data Processing | Pandas |
 | Schema Validation | Python 自訂 Validator，必要時搭配 Pydantic |
 | Rule Engine | 自訂 Python Rule Engine |
@@ -207,9 +207,11 @@ DS01:
 
 DS02:
   name: "健保帳單"
+  file_extensions: [".xlsx", ".csv"]
 
 DS03:
   name: "勞保帳單"
+  file_extensions: [".xlsx", ".xls"]
 
 DS04:
   name: "員工保險樣態"
@@ -230,7 +232,19 @@ DS07:
 data/source_registry.yaml
 ```
 
-### 4.1.1 欄位名稱、欄位實例與內部欄位名稱
+### 4.1.1 支援檔案格式
+
+`file_extensions` 是每個資料來源允許上傳的副檔名；未設定時預設為 `.xlsx`。目前格式契約如下：
+
+| Data Source ID | 支援格式 | 讀取方式 |
+|---|---|---|
+| `DS01`、`DS04`～`DS07` | `.xlsx` | Excel 工作簿；使用第一個工作表 |
+| `DS02` | `.xlsx`、`.csv` | Excel 使用第一個工作表；CSV 支援 UTF-8、Big5／CP950 常見編碼 |
+| `DS03` | `.xlsx`、`.xls` | Excel 使用第一個工作表；`.xls` 為 Excel 97–2003 格式 |
+
+CSV 載入時不將 `#N/A` 自動轉換為空值，並沿用與 Excel 相同的標題列、資料起始列及必要欄位驗證。GUI 的檔案選擇器必須依 `file_extensions` 顯示各資料來源可用格式；其他來源不得因 DS02 或 DS03 的擴充格式而放寬副檔名限制。
+
+### 4.1.2 欄位名稱、欄位實例與內部欄位名稱
 
 Raw Data 的欄位必須同時保留三種資訊：
 

@@ -8,6 +8,7 @@
   },
   "DS02": {
     "name": "健保帳單",
+    "file_extensions": [".xlsx", ".csv"],
     "header_rows": [1],
     "data_start_row": 2,
     "required_fields": ["身分證號", "投保金額/平均保險費", "計費註記", "身分別"],
@@ -15,6 +16,7 @@
   },
   "DS03": {
     "name": "勞保帳單",
+    "file_extensions": [".xlsx", ".xls"],
     "header_rows": [4, 5],
     "data_start_row": 6,
     "required_fields": ["姓名", "身分證號"],

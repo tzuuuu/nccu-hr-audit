@@ -62,6 +62,7 @@ $pyInstallerArguments = @(
     "--name", $ApplicationName,
     "--icon", "assets\nccu-hr-audit-icon.ico",
     "--collect-submodules", "rules",
+    "--hidden-import", "xlrd",
     "--add-data", "data;data",
     "--add-data", "rules\registry.yaml;rules",
     "--add-data", "assets\nccu-hr-audit-icon.ico;assets",

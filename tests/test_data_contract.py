@@ -52,6 +52,12 @@ SOURCE_FILES = {
     "DS07": RAW_DATA / "眷一眷二健保減免身分對照.xlsx",
 }
 
+ALTERNATIVE_SOURCE_FILES = {
+    **SOURCE_FILES,
+    "DS02": RAW_DATA / "11506_0-健保帳單測試資料1151007.csv",
+    "DS03": RAW_DATA / "04000043W-11506勞保名冊-1150722-測試資料1151007.xls",
+}
+
 
 class DataContractTests(unittest.TestCase):
     @classmethod
@@ -71,6 +77,33 @@ class DataContractTests(unittest.TestCase):
             self.registry["DS05"].identifier_fields,
             ("員工身分證號", "眷屬身分證號"),
         )
+        self.assertEqual(self.registry["DS02"].file_extensions, (".xlsx", ".csv"))
+        self.assertEqual(self.registry["DS03"].file_extensions, (".xlsx", ".xls"))
+
+    def test_health_insurance_bill_csv_loads_with_cp950_encoding(self) -> None:
+        loaded = load_source(
+            "DS02",
+            ALTERNATIVE_SOURCE_FILES["DS02"],
+            self.registry["DS02"],
+        )
+
+        self.assertEqual(loaded.sheet_name, "(CSV)")
+        self.assertEqual(len(loaded.frame), 1939)
+        self.assertEqual(loaded.frame["__source_row_number"].iloc[0], 2)
+        self.assertIn("計費註記", loaded.columns)
+        self.assertTrue(validate_loaded_source(loaded).valid)
+
+    def test_labor_insurance_bill_xls_loads_with_excel_97_2003_engine(self) -> None:
+        loaded = load_source(
+            "DS03",
+            ALTERNATIVE_SOURCE_FILES["DS03"],
+            self.registry["DS03"],
+        )
+
+        self.assertEqual(len(loaded.frame), 1428)
+        self.assertEqual(loaded.frame["__source_row_number"].iloc[0], 6)
+        self.assertIn("保費_個人負擔", loaded.columns)
+        self.assertTrue(validate_loaded_source(loaded).valid)
 
     def test_identifier_fields_require_uppercase_letter_and_nine_digits(self) -> None:
         spec = self.registry["DS01"]
@@ -290,6 +323,23 @@ class DataContractTests(unittest.TestCase):
                 (1, "計費年月-1", "計費年月"),
                 (15, "計費年月-2", "計費年月__2"),
             ],
+        )
+
+    def test_workflow_accepts_csv_and_excel_97_2003_inputs(self) -> None:
+        result = run_workflow(ALTERNATIVE_SOURCE_FILES, project_root=ROOT)
+
+        rule_results = result.engine_result.rule_results
+        self.assertEqual(
+            {finding.employee_name for finding in rule_results["R001"].findings},
+            {"朱灣", "日坡", "丹坡", "雲川", "丹岩"},
+        )
+        self.assertEqual(
+            len({finding.employee_name for finding in rule_results["R002"].findings}),
+            35,
+        )
+        self.assertEqual(
+            {finding.employee_name for finding in rule_results["R003"].findings},
+            {"石曦", "原森"},
         )
 
     def test_ds03_flattens_two_level_headers(self) -> None:
