@@ -80,7 +80,7 @@
 |---|---|
 | 程式語言 | Python |
 | GUI | PySide6 |
-| Raw Data Input | Pandas + openpyxl + xlrd；CSV 使用 Pandas |
+| Raw Data Input | Pandas + openpyxl + xlrd；CSV 使用 Python `csv` 解析後建立 DataFrame |
 | Data Processing | Pandas |
 | Schema Validation | Python 自訂 Validator，必要時搭配 Pydantic |
 | Rule Engine | 自訂 Python Rule Engine |
@@ -208,6 +208,9 @@ DS01:
 DS02:
   name: "健保帳單"
   file_extensions: [".xlsx", ".csv"]
+  csv_row_width_policy: "trailing_summary"
+  csv_trailing_summary_rows: 2
+  csv_trailing_summary_extra_columns: 5
 
 DS03:
   name: "勞保帳單"
@@ -239,10 +242,10 @@ data/source_registry.yaml
 | Data Source ID | 支援格式 | 讀取方式 |
 |---|---|---|
 | `DS01`、`DS04`～`DS07` | `.xlsx` | Excel 工作簿；使用第一個工作表 |
-| `DS02` | `.xlsx`、`.csv` | Excel 使用第一個工作表；CSV 支援 UTF-8、Big5／CP950 常見編碼 |
+| `DS02` | `.xlsx`、`.csv` | Excel 使用第一個工作表；CSV 支援 UTF-8、Big5／CP950 常見編碼，並接受一般資料列 23 欄、檔尾最後 2 列統計列 28 欄 |
 | `DS03` | `.xlsx`、`.xls` | Excel 使用第一個工作表；`.xls` 為 Excel 97–2003 格式 |
 
-CSV 載入時不將 `#N/A` 自動轉換為空值，並沿用與 Excel 相同的標題列、資料起始列及必要欄位驗證。GUI 的檔案選擇器必須依 `file_extensions` 顯示各資料來源可用格式；其他來源不得因 DS02 或 DS03 的擴充格式而放寬副檔名限制。
+CSV 載入時不將 `#N/A` 自動轉換為空值，並沿用與 Excel 相同的標題列、資料起始列及必要欄位驗證。DS02 健保局原始 CSV 的正式欄位為標題列中 23 個有名稱欄位；檔尾最後 2 列可各自多出 5 個統計欄位，載入器必須保留這兩列的來源列位置，但只將 23 個有名稱欄位提供給 DataContext 與 Rule。這兩列由既有 DS02 語意規則排除，不得當成員工資料，也不得因欄位數不同列為 system error。除檔尾指定的 2 列外，其他資料列必須符合 23 欄；若來源檔案整體已被試算表軟體補齊為 28 欄，也應視為相容格式。GUI 的檔案選擇器必須依 `file_extensions` 顯示各資料來源可用格式；其他來源不得因 DS02 或 DS03 的擴充格式而放寬副檔名限制。
 
 ### 4.1.2 欄位名稱、欄位實例與內部欄位名稱
 

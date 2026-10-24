@@ -33,6 +33,9 @@ class SourceSpec:
     text_fields: tuple[str, ...] = ()
     identifier_fields: tuple[str, ...] = ()
     file_extensions: tuple[str, ...] = (".xlsx",)
+    csv_row_width_policy: str = "strict"
+    csv_trailing_summary_rows: int = 0
+    csv_trailing_summary_extra_columns: int = 0
 
 
 def _parse_registry_text(text: str) -> dict[str, Any]:
@@ -93,6 +96,15 @@ def load_source_registry(path: str | Path) -> dict[str, SourceSpec]:
                 str(extension).strip().lower()
                 for extension in raw_config.get("file_extensions", [".xlsx"])
             )
+            csv_row_width_policy = str(
+                raw_config.get("csv_row_width_policy", "strict")
+            ).strip()
+            csv_trailing_summary_rows = int(
+                raw_config.get("csv_trailing_summary_rows", 0)
+            )
+            csv_trailing_summary_extra_columns = int(
+                raw_config.get("csv_trailing_summary_extra_columns", 0)
+            )
         except (KeyError, TypeError, ValueError) as exc:
             raise SourceRegistryError(f"{source_id} 的 Registry 設定不完整。") from exc
 
@@ -117,6 +129,20 @@ def load_source_registry(path: str | Path) -> dict[str, SourceSpec]:
             raise SourceRegistryError(
                 f"{source_id} 的 file_extensions 必須是包含點號且不得重複的副檔名。"
             )
+        if csv_row_width_policy not in {"strict", "trailing_summary"}:
+            raise SourceRegistryError(
+                f"{source_id} 的 csv_row_width_policy 只支援 strict 或 trailing_summary。"
+            )
+        if csv_trailing_summary_rows < 0 or csv_trailing_summary_extra_columns < 0:
+            raise SourceRegistryError(
+                f"{source_id} 的 CSV 統計列設定不得是負數。"
+            )
+        if csv_row_width_policy == "trailing_summary" and (
+            csv_trailing_summary_rows == 0 or csv_trailing_summary_extra_columns == 0
+        ):
+            raise SourceRegistryError(
+                f"{source_id} 使用 trailing_summary 時，必須設定統計列數與額外欄位數。"
+            )
 
         specs[source_id] = SourceSpec(
             source_id=source_id,
@@ -127,6 +153,9 @@ def load_source_registry(path: str | Path) -> dict[str, SourceSpec]:
             text_fields=text_fields,
             identifier_fields=identifier_fields,
             file_extensions=file_extensions,
+            csv_row_width_policy=csv_row_width_policy,
+            csv_trailing_summary_rows=csv_trailing_summary_rows,
+            csv_trailing_summary_extra_columns=csv_trailing_summary_extra_columns,
         )
 
     if not specs:

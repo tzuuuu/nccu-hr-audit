@@ -1,3 +1,4 @@
+import csv
 from pathlib import Path
 import json
 from shutil import copy2
@@ -81,6 +82,9 @@ class DataContractTests(unittest.TestCase):
             ("員工身分證號", "眷屬身分證號"),
         )
         self.assertEqual(self.registry["DS02"].file_extensions, (".xlsx", ".csv"))
+        self.assertEqual(self.registry["DS02"].csv_row_width_policy, "trailing_summary")
+        self.assertEqual(self.registry["DS02"].csv_trailing_summary_rows, 2)
+        self.assertEqual(self.registry["DS02"].csv_trailing_summary_extra_columns, 5)
         self.assertEqual(self.registry["DS03"].file_extensions, (".xlsx", ".xls"))
 
     def test_health_insurance_bill_csv_loads_with_cp950_encoding(self) -> None:
@@ -95,6 +99,74 @@ class DataContractTests(unittest.TestCase):
         self.assertEqual(loaded.frame["__source_row_number"].iloc[0], 2)
         self.assertIn("計費註記", loaded.columns)
         self.assertTrue(validate_loaded_source(loaded).valid)
+
+    def test_health_insurance_bill_csv_accepts_trailing_summary_rows_with_extra_columns(self) -> None:
+        headers = [
+            "計費年月",
+            "單位代號",
+            "序號",
+            "投保金額/平均保險費",
+            "身分證號",
+            "出生日期",
+            "身分別",
+            "異動別",
+            "計費註記",
+            "本月保費(自付)",
+            "本月保費(單位負擔)",
+            "本月保費(合計)",
+            "追溯異動",
+            "起始年月",
+            "計費年月",
+            "追溯更調保費(自付)",
+            "追溯更調保費(單位負擔)",
+            "追溯更調保費(合計)",
+            "自付保費合計",
+            "被保險人長姓名註記",
+            "被保險人姓名",
+            "眷屬長姓名註記",
+            "眷屬姓名",
+        ]
+        regular_row = ["11508", "00000000", "1", "45800", "A123456789", "70/01/01", "2", "", "", "1", "2", "3", "", "", "", "", "", "", "1", "", "測試員", "", ""]
+        summary_rows = [
+            ["", "", "", "", "", "", "統計", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "統計欄1", "統計欄2", "統計欄3", "統計欄4", "統計欄5"],
+            ["", "", "", "", "", "", "2698070", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "統計欄1", "統計欄2", "統計欄3", "統計欄4", "統計欄5"],
+        ]
+
+        with TemporaryDirectory() as temp_dir:
+            csv_path = Path(temp_dir) / "ds02-ragged.csv"
+            with csv_path.open("w", encoding="cp950", newline="") as handle:
+                writer = csv.writer(handle, lineterminator="\n")
+                writer.writerow(headers)
+                writer.writerow(regular_row)
+                writer.writerows(summary_rows)
+
+            loaded = load_source("DS02", csv_path, self.registry["DS02"])
+
+        self.assertEqual(len(loaded.frame), 3)
+        self.assertEqual(len(loaded.raw_headers), 23)
+        self.assertEqual(tuple(loaded.frame["身分別"]), ("2", "統計", "2698070"))
+        self.assertTrue(validate_loaded_source(loaded).valid)
+
+    def test_health_insurance_bill_csv_rejects_extra_columns_before_trailing_summary_rows(self) -> None:
+        headers = ["身分證號", "身分別", "計費註記"]
+        regular_row = ["A123456789", "2", ""]
+        invalid_row = ["B123456789", "2", "", "不應出現"]
+        summary_rows = [
+            ["", "統計", "", "", "", ""],
+            ["", "統計", "", "", "", ""],
+        ]
+
+        with TemporaryDirectory() as temp_dir:
+            csv_path = Path(temp_dir) / "ds02-invalid-width.csv"
+            with csv_path.open("w", encoding="cp950", newline="") as handle:
+                writer = csv.writer(handle, lineterminator="\n")
+                writer.writerow(headers)
+                writer.writerow(regular_row)
+                writer.writerow(invalid_row)
+                writer.writerows(summary_rows)
+
+            with self.assertRaises(SourceLoadError):
+                load_source("DS02", csv_path, self.registry["DS02"])
 
     def test_labor_insurance_bill_xls_loads_with_excel_97_2003_engine(self) -> None:
         loaded = load_source(

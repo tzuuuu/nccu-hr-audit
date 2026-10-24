@@ -9,6 +9,9 @@
   "DS02": {
     "name": "健保帳單",
     "file_extensions": [".xlsx", ".csv"],
+    "csv_row_width_policy": "trailing_summary",
+    "csv_trailing_summary_rows": 2,
+    "csv_trailing_summary_extra_columns": 5,
     "header_rows": [1],
     "data_start_row": 2,
     "required_fields": ["身分證號", "投保金額/平均保險費", "計費註記", "身分別"],

@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import csv
+import io
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -189,24 +191,65 @@ def _nonblank_row_mask(frame: pd.DataFrame) -> pd.Series:
     return frame.apply(lambda column: column.map(lambda value: not _is_blank(value))).any(axis=1)
 
 
-def _read_csv(source_path: Path) -> tuple[pd.DataFrame, str]:
+def _validate_csv_row_widths(rows: list[list[str]], spec: SourceSpec) -> None:
+    """依來源資料契約驗證 CSV 每列欄位數，允許 DS02 檔尾統計列變寬。"""
+
+    if not rows:
+        return
+
+    physical_header_width = len(rows[0])
+    named_header_width = sum(1 for value in rows[0] if str(value).strip())
+    if spec.csv_row_width_policy == "strict":
+        allowed_widths = {physical_header_width}
+        summary_start = len(rows) + 1
+    else:
+        allowed_widths = {named_header_width, physical_header_width}
+        summary_start = len(rows) - spec.csv_trailing_summary_rows + 1
+
+    max_summary_width = named_header_width + spec.csv_trailing_summary_extra_columns
+    invalid_rows: list[str] = []
+    for row_number, row in enumerate(rows, start=1):
+        width = len(row)
+        if width in allowed_widths:
+            continue
+        if (
+            spec.csv_row_width_policy == "trailing_summary"
+            and row_number >= summary_start
+            and width == max_summary_width
+        ):
+            continue
+        invalid_rows.append(f"第 {row_number} 列為 {width} 欄")
+
+    if invalid_rows:
+        raise ValueError(
+            "CSV 欄位數不符合資料契約：" + "、".join(invalid_rows[:20])
+        )
+
+
+def _read_csv(source_path: Path, spec: SourceSpec) -> tuple[pd.DataFrame, str]:
     """讀取常見 Excel 匯出的 CSV，並保留原始空白與 `#N/A` 文字。"""
 
     last_error: UnicodeDecodeError | None = None
     for encoding in ("utf-8-sig", "cp950", "big5"):
         try:
-            return (
-                pd.read_csv(
-                    source_path,
-                    header=None,
-                    dtype=object,
-                    encoding=encoding,
-                    keep_default_na=False,
-                ),
-                "(CSV)",
-            )
+            with source_path.open("r", encoding=encoding, newline="") as handle:
+                reader = csv.reader(io.StringIO(handle.read(), newline=""), strict=True)
+                rows = list(reader)
         except UnicodeDecodeError as exc:
             last_error = exc
+            continue
+        except csv.Error as exc:
+            raise ValueError(
+                f"CSV 引號或結構錯誤（約第 {reader.line_num} 列）：{exc}"
+            ) from exc
+
+        _validate_csv_row_widths(rows, spec)
+        if not rows:
+            return pd.DataFrame(dtype=object), "(CSV)"
+
+        width = max(len(row) for row in rows)
+        padded_rows = [row + [""] * (width - len(row)) for row in rows]
+        return pd.DataFrame(padded_rows, dtype=object), "(CSV)"
 
     if last_error is not None:
         raise last_error
@@ -245,7 +288,7 @@ def load_source(source_id: str, path: str | Path, spec: SourceSpec) -> LoadedSou
 
     try:
         if extension == ".csv":
-            raw, sheet_name = _read_csv(source_path)
+            raw, sheet_name = _read_csv(source_path, spec)
         else:
             raw, sheet_name = _read_excel(source_path)
     except Exception as exc:  # pandas 與各格式引擎的錯誤需轉成可理解訊息。
