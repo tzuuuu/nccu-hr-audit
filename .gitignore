@@ -31,4 +31,4 @@ dist/
 *.spec
 
 # Large local media
-GUI-v1.mp4
+/GUI-v1.mp4
